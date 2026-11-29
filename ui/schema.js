@@ -1,5 +1,6 @@
 /* The control panel, declared. */
 import { PALETTES, HOME_S } from "../engine/state.js";
+import { IRIS_PAL, encodeIris, activePalette, palSample } from "../engine/iris.js";
 import * as M from "../engine/planeModel.js";
 import { DRIVERS } from "../engine/anim.js";
 import { PRESETS } from "./presets.js";
@@ -268,7 +269,8 @@ export function makeSections(app) {
     {
       id: "colour", title: "Colour",
       items: [
-        { type: "html", render: (n) => buildPalettes(n, app), update: (n) => { [...n.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("on", i === S().color.pal)); } },
+        { type: "html", render: (n) => buildPalettes(n, app), update: (n) => updatePalettes(n, S().color) },
+        { type: "html", render: (n) => buildIris(n, app) },
         { type: "select", path: "color.cmode", label: "Mapped from", num: true, options: [
           ["0", "Reflection count"], ["1", "Magnification"], ["2", "Which generator"], ["3", "Distance / position"],
           ["4", "Orbit trap"], ["5", "Escape angle"], ["6", "Parity (two-tone tiling)"], ["7", "Log depth"]] },
@@ -353,9 +355,61 @@ function buildPalettes(node, app) {
       stops.push(`rgb(${col.join(",")}) ${Math.round(t * 100)}%`);
     }
     b.style.background = `linear-gradient(90deg,${stops.join(",")})`;
+    b.dataset.i = i;
     b.addEventListener("click", () => { app.S.color.pal = i; app.changed({ commit: true }); app.panel.refresh(); });
     node.appendChild(b);
   });
+  /* the picked Iris gradient, kept as a swatch so it can be gone back to */
+  const ib = document.createElement("button");
+  ib.type = "button";
+  ib.className = "iris-sw";
+  ib.dataset.i = IRIS_PAL;
+  ib.hidden = true;
+  ib.addEventListener("click", () => { if (!app.S.color.iris) return; app.S.color.pal = IRIS_PAL; app.changed({ commit: true }); app.panel.refresh(); });
+  node.appendChild(ib);
+}
+
+function updatePalettes(node, C) {
+  node.querySelectorAll("button[data-i]").forEach((b) => b.classList.toggle("on", +b.dataset.i === C.pal));
+  const ib = node.querySelector(".iris-sw");
+  ib.hidden = !C.iris;
+  if (C.iris && ib.dataset.src !== C.iris) {
+    ib.dataset.src = C.iris;
+    const P = activePalette({ pal: IRIS_PAL, iris: C.iris, irisName: C.irisName }), stops = [];
+    for (let k = 0; k <= 32; k++) stops.push(`rgb(${palSample(P, Math.min(k / 32, 0.9999)).map((x) => Math.round(x * 255)).join(",")}) ${(k / 32 * 100).toFixed(1)}%`);
+    ib.style.background = `linear-gradient(90deg,${stops.join(",")})`;
+  }
+  ib.title = "Iris · " + (C.irisName || "gradient");
+}
+
+/* Iris row: pick / roll a gradient from the shared snicker02 library, or save the current palette into it */
+function buildIris(node, app) {
+  const SG = window.SnickerGradients;
+  if (!SG || !SG.buttons) { node.hidden = true; return; }
+  node.className = "seg iris-row";
+  const [pick, rand] = SG.buttons({
+    title: "Colour palette",
+    onPick: (rec) => {
+      const bytes = new Uint8Array(768);
+      SG.rgb(rec).forEach((c, i) => { bytes[i * 3] = c[0]; bytes[i * 3 + 1] = c[1]; bytes[i * 3 + 2] = c[2]; });
+      const C = app.S.color;
+      C.iris = encodeIris(bytes); C.irisName = rec.name; C.pal = IRIS_PAL;
+      app.changed({ commit: true }); app.panel.refresh();
+    },
+    onError: (e) => app.toast ? app.toast(e.message) : console.warn(e.message),
+  });
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "Save to Iris";
+  save.title = "Put the current palette in your shared Iris gradient library";
+  save.addEventListener("click", () => {
+    const C = app.S.color, P = activePalette(C), cols = [];
+    for (let i = 0; i < 256; i++) cols.push(palSample(P, P.lut ? i / 256 : i / 255).map((x) => Math.round(x * 255)));
+    if (P.lut) for (let i = 0; i < 256; i++) cols[i] = [P.lut[i * 3], P.lut[i * 3 + 1], P.lut[i * 3 + 2]];
+    try { SG.saveLut("Inversion · " + P.name, cols, ["inversion"]); save.textContent = "Saved ✓"; } catch (e) { save.textContent = "Save failed"; }
+    setTimeout(() => { save.textContent = "Save to Iris"; }, 1800);
+  });
+  node.append(pick, rand, save);
 }
 
 function buildPresets(node, app) {

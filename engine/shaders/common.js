@@ -8,7 +8,12 @@ void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
 /* cosine palette + per-pixel hash */
 export const PALETTE = `
 uniform vec3 uPa, uPb, uPc, uPd;
-vec3 pal(float t){ return clamp(uPa + uPb*cos(6.28318530718*(uPc*t + uPd)), 0.0, 1.0); }
+uniform sampler2D uPalTex;   /* Iris gradient, 256x1, when uPalLut is 1 */
+uniform float uPalLut;
+vec3 pal(float t){
+  if(uPalLut > 0.5) return texture2D(uPalTex, vec2((fract(t)*255.0 + 0.5)/256.0, 0.5)).rgb;
+  return clamp(uPa + uPb*cos(6.28318530718*(uPc*t + uPd)), 0.0, 1.0);
+}
 float hash12(vec2 p){
   vec3 p3 = fract(vec3(p.xyx)*0.1031);
   p3 += dot(p3, p3.yzx + 33.33);

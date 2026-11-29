@@ -107,6 +107,16 @@ tests/       math.test.mjs, shaders.test.mjs, browser-*.mjs
 - `node tests/shaders.test.mjs` compiles all 49 shader variants as GLSL ES 1.00 with `glslangValidator`.
 - `tests/browser-*.mjs` are optional headless-Chrome checks that need Playwright. They render every preset and drive the UI: reset, undo, URL round trip, drag, deep zoom, exports and recording.
 
+## Iris gradients
+
+Under the palette swatches, **Iris…** opens the shared
+[Iris](https://snicker02.github.io/Iris/) gradient library and **🎲 Iris** rolls a
+random one. The picked gradient replaces the cosine palette in all three views
+(plane, limit set, space), sampled exactly from a 256×1 texture and wrapping like
+the cosine palettes do; it stays as an extra swatch, and is kept in the state, the
+link and saved presets. **Save to Iris** puts the current palette into the library.
+Since 2.4.0.
+
 ## Shared image shelf
 
 The **⇄ Shelf** button opens the image shelf shared by all apps on [snicker02.github.io](https://snicker02.github.io/#shelf). It stores images in this browser only (IndexedDB), and every app on the site can read the same shelf.

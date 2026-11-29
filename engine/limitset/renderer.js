@@ -3,7 +3,7 @@
    curve. Recomputed only when the group, the precision or the view leave
    the margin the last search covered. */
 import { LS_VS, LS_FS, LS_PRESENT_FS } from "../shaders/present.js";
-import { PALETTES } from "../state.js";
+import { activePalette, setPalette } from "../iris.js";
 
 export class LimitRenderer {
   constructor(G, onUpdate) {
@@ -91,7 +91,7 @@ export class LimitRenderer {
   }
   /* render density for a (possibly tiled) frame, then resolve into fb */
   draw(S, fb, w, h, full, tile, lineScale) { // eslint-disable-line max-params
-    const G = this.G, gl = G.gl, L = S.limit, C = S.color, Pal = PALETTES[C.pal] || PALETTES[0];
+    const G = this.G, gl = G.gl, L = S.limit, C = S.color, Pal = activePalette(C);
     if (!this.prog.p || !this.pres.p) return;
     this.ensureTarget(w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fb);
@@ -111,8 +111,7 @@ export class LimitRenderer {
       gl.uniform1i(P.u("uCMode"), C.cmode);
       gl.uniform1f(P.u("uCyc"), C.cyc);
       gl.uniform1f(P.u("uHue"), C.hue);
-      gl.uniform3fv(P.u("uPa"), Pal.a); gl.uniform3fv(P.u("uPb"), Pal.b);
-      gl.uniform3fv(P.u("uPc"), Pal.c); gl.uniform3fv(P.u("uPd"), Pal.d);
+      setPalette(gl, P.u, Pal);
       /* antialias by 4 sub-pixel passes; thicken with a ring of offsets */
       const aa = [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]];
       const wgt = Math.max(0, L.weight * lineScale - 1) * 0.5;

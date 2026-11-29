@@ -16,7 +16,7 @@ import { makeSections } from "./ui/schema.js";
 import { drawOverlay } from "./ui/overlay.js";
 import { attachInput } from "./ui/input.js";
 
-export const VERSION = "2.3.0";
+export const VERSION = "2.4.0";
 const TAU = Math.PI * 2;
 const $ = (id) => document.getElementById(id);
 
