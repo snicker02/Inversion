@@ -75,7 +75,7 @@ export const DEFAULTS = {
     fog: 0.0, amb: 0.5, head: 0.12, rim: 0.3, exposure: 1.0, glow: 0.0,
     lens: 0, focus: 1.0,
   },
-  color: { pal: 0, cmode: 0, cyc: 1, hue: 0, fill: 0.9, lineW: 1.1, glow: 0, relief: 0, reliefAng: 0.8 },
+  color: { pal: 0, iris: "", irisName: "", cmode: 0, cyc: 1, hue: 0, fill: 0.9, lineW: 1.1, glow: 0, relief: 0, reliefAng: 0.8 },
   render: { samples: 64, quality: 1, interactScale: 0.5, exportScale: 2 },
   anim: { driver: "none", speed: 1, hue: false, recSamples: 4 },
   handles: true,

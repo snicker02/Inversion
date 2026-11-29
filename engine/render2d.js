@@ -4,7 +4,8 @@ import { planeFS, planeKey, NG, NR, NP } from "./shaders/plane.js";
 import { packGen, packEmpty } from "./math/inversive2d.js";
 import { packSchottky } from "./math/schottky.js";
 import * as M from "./planeModel.js";
-import { PALETTES, HOME_S } from "./state.js";
+import { HOME_S } from "./state.js";
+import { activePalette, setPalette } from "./iris.js";
 
 export const DEEP_FROM = 3.0e3;
 
@@ -108,7 +109,7 @@ export class PlaneRenderer {
     this.info.dual = o.dual;
     this.info.form = o.form;
 
-    const C = S.color, Pal = PALETTES[C.pal] || PALETTES[0];
+    const C = S.color, Pal = activePalette(C);
     gl.uniform2f(u("uFull"), full[0], full[1]);
     gl.uniform2f(u("uOff"), off[0], off[1]);
     gl.uniform1i(u("uMaxIter"), pl.maxIter);
@@ -120,8 +121,7 @@ export class PlaneRenderer {
     gl.uniform1f(u("uRelief"), C.relief * 3.0);
     gl.uniform1f(u("uReliefAng"), C.reliefAng);
     gl.uniform1i(u("uCMode"), C.cmode);
-    gl.uniform3fv(u("uPa"), Pal.a); gl.uniform3fv(u("uPb"), Pal.b);
-    gl.uniform3fv(u("uPc"), Pal.c); gl.uniform3fv(u("uPd"), Pal.d);
+    setPalette(gl, u, Pal);
     gl.uniform3fv(u("uBG"), Pal.bg); gl.uniform3fv(u("uLine"), Pal.line); gl.uniform3fv(u("uSet"), Pal.set);
     G.drawFullscreen();
   }

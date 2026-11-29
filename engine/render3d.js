@@ -1,11 +1,9 @@
 /* Space renderer: camera, per-formula uniforms, environment and lighting. */
 import { spaceFS, spaceKey, NS } from "./shaders/space.js";
 import * as S3 from "./math/sphere3d.js";
-import { PALETTES } from "./state.js";
+import { activePalette, setPalette, palSample } from "./iris.js";
 
-export function palJS(P, t) {
-  return [0, 1, 2].map((c) => Math.max(0, Math.min(1, P.a[c] + P.b[c] * Math.cos(2 * Math.PI * (P.c[c] * t + P.d[c])))));
-}
+export function palJS(P, t) { return palSample(P, t); }
 const lin = (c) => c.map((x) => Math.pow(Math.max(x, 0), 2.2));
 const mix3 = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 const scale3 = (a, s) => a.map((x) => x * s);
@@ -65,7 +63,7 @@ export function project3(P, B, VW, VH) {
 /* Environment in linear light. A neutral studio sky (cool zenith, pale
    horizon, warm ground bounce, warm sun) optionally tinted by the palette. */
 export function environment(S) {
-  const sp = S.space, C = S.color, Pal = PALETTES[C.pal] || PALETTES[0];
+  const sp = S.space, C = S.color, Pal = activePalette(C);
   const tint = sp.skyTint;
   const pz = lin(palJS(Pal, C.hue + 0.6)), ph = lin(palJS(Pal, C.hue + 0.15));
   const zen = mix3([0.16, 0.27, 0.52], scale3(pz, 0.6), tint);
@@ -138,7 +136,7 @@ export class SpaceRenderer {
     }
     if (o.ginv) gl.uniform4f(u("uGinv"), sp.ginv.x, sp.ginv.y, sp.ginv.z, Math.max(sp.ginv.r, 1e-4));
 
-    const C = S.color, Pal = PALETTES[C.pal] || PALETTES[0], env = environment(S);
+    const C = S.color, Pal = activePalette(C), env = environment(S);
     gl.uniform2f(u("uFull"), full[0], full[1]);
     gl.uniform2f(u("uOff"), off[0], off[1]);
     gl.uniform1i(u("uMaxIter"), par.maxIter);
@@ -196,8 +194,7 @@ export class SpaceRenderer {
       const cp = Math.cos(cut.pitch);
       gl.uniform4f(u("uCut"), cp * Math.cos(cut.yaw), Math.sin(cut.pitch), cp * Math.sin(cut.yaw), cut.off);
     } else gl.uniform4f(u("uCut"), 0, 1, 0, 1e9);
-    gl.uniform3fv(u("uPa"), Pal.a); gl.uniform3fv(u("uPb"), Pal.b);
-    gl.uniform3fv(u("uPc"), Pal.c); gl.uniform3fv(u("uPd"), Pal.d);
+    setPalette(gl, u, Pal);
     G.drawFullscreen();
   }
 }

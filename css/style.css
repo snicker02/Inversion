@@ -54,6 +54,8 @@ html, body {
 .seg button.on { background: var(--pearl); color: #07100e; font-weight: 600; }
 .seg.pal { flex-wrap: wrap; margin-bottom: 11px; }
 .seg.pal button { flex: 0 0 calc(16.666% - 1px); padding: 0; height: 20px; position: relative; }
+.seg.iris-row { margin: -4px 0 11px; }
+.seg.iris-row button { flex: 1 1 0; }
 .seg.pal button.on { outline: 1px solid var(--pearl); outline-offset: -1px; box-shadow: inset 0 0 0 2px #07100e; }
 
 /* rows */
