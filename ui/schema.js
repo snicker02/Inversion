@@ -294,10 +294,6 @@ export function makeSections(app) {
         { type: "range", path: "render.samples", label: "Samples (progressive)", min: 1, max: 256, step: 1, fmt: int, show: () => !isLimit() },
         { type: "range", path: "render.quality", label: "Resolution", min: 0.35, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + "%", onChange: () => app.resize() },
         { type: "range", path: "render.interactScale", label: "While dragging (3D)", min: 0.2, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + "%", show: isSpace },
-        { type: "select", label: "Export size", path: "render.exportScale", num: true, options: [["1", "1&times; view"], ["2", "2&times;"], ["3", "3&times;"], ["4", "4&times;"], ["6", "6&times;"], ["8", "8&times;"]] },
-        { type: "buttons", buttons: [
-          { label: "Save PNG", id: "bSave", wide: true, onClick: (b) => app.actions.savePNG(b) },
-          { label: "⇄ Shelf", id: "bShelf", wide: true, onClick: () => (app.shelf ? app.shelf.toggle() : app.toast("The shelf needs snicker02.github.io (offline?)")) }] },
         { type: "html", cls: "stats", live: true, update: (n) => { n.innerHTML = app.renderStatsHTML(); } },
       ],
     },
@@ -324,19 +320,6 @@ export function makeSections(app) {
           { label: "Copy link", onClick: (b) => app.actions.copyLink(b) },
           { label: "Export JSON", onClick: () => app.actions.exportJSON() },
           { label: "Import JSON", onClick: () => app.actions.importJSON() }] },
-      ],
-    },
-    {
-      id: "actions", title: "",
-      items: [
-        { type: "buttons", update: (b) => { b[2].textContent = S().handles ? "Hide handles" : "Show handles"; }, buttons: [
-          { label: "Randomise", onClick: () => app.actions.randomise() },
-          { label: "Fit view", onClick: () => app.actions.fit() },
-          { label: "Hide handles", onClick: () => app.actions.toggleHandles() },
-          { label: "Undo", onClick: () => app.actions.undo() }] },
-        { type: "hint", html: (window.matchMedia && matchMedia("(pointer: coarse)").matches)
-          ? "Drag to pan, pinch to zoom, drag a handle to move it. In Space view one finger orbits and two fingers pan. Double-tap any label to reset it."
-          : "Scroll to zoom, drag to pan (Space: drag to orbit, shift-drag to pan). <b>H</b> handles &middot; <b>R</b> randomise &middot; <b>F</b> fit &middot; <b>S</b> save &middot; <b>Space</b> play &middot; <b>Ctrl+Z / Ctrl+Shift+Z</b> undo / redo. Double-click any label to reset it." },
       ],
     },
   ];

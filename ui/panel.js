@@ -92,7 +92,7 @@ export class Panel {
     switch (it.type) {
       case "range": {
         node = el("div", "row");
-        const b = el("b");
+        const b = el("b", "val");
         this.label(it, node, b);
         const r = el("input");
         r.type = "range"; r.min = it.min; r.max = it.max; r.step = it.step ?? 0.01;
@@ -188,7 +188,11 @@ export class Panel {
     if (it.type === "buttons" && it.update) it.update(it._btns);
   }
   refresh() {
-    for (const { sec, node } of this.sections) node.style.display = sec.show && !sec.show() ? "none" : "";
+    for (const { sec, node } of this.sections) {
+      const hide = !!(sec.show && !sec.show());
+      node.style.display = hide ? "none" : "";
+      if (window.__kit && node.id) window.__kit.setSectionHidden(node.id, hide);   // snicker-kit: hide its rail item / tab too
+    }
     for (const it of this.items) this.refreshItem(it);
   }
   /* cheap refresh for readouts only */

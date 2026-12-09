@@ -11,12 +11,11 @@ import * as M from "./engine/planeModel.js";
 import { apollonian, ringCircles } from "./engine/math/inversive2d.js";
 import { TETRA, tangencyGap } from "./engine/math/sphere3d.js";
 import { Panel } from "./ui/panel.js";
-import { initPanelTabs } from "./ui/tabs.js";
 import { makeSections } from "./ui/schema.js";
 import { drawOverlay } from "./ui/overlay.js";
 import { attachInput } from "./ui/input.js";
 
-export const VERSION = "2.4.0";
+export const VERSION = "3.0.0";
 const TAU = Math.PI * 2;
 const $ = (id) => document.getElementById(id);
 
@@ -174,7 +173,7 @@ app.changed = ({ commit } = {}) => {
     try { window.history.replaceState(null, "", "#" + encodeState(app.S)); } catch (e) { /* file:// or sandbox */ }
   }, 500);
 };
-app.commit = () => { undoStack.push(app.S); };
+app.commit = () => { undoStack.push(app.S); if (window.__kit) window.__kit.syncHistory(); };
 app.beginInteract = () => { interacting++; };
 app.endInteract = () => { interacting = Math.max(0, interacting - 1); dirty = true; schedule(); };
 
@@ -452,8 +451,8 @@ const actions = {
     app.changed({ commit: true });
   },
   toggleHandles() { app.S.handles = !app.S.handles; app.panel.refresh(); app.changed({}); },
-  undo() { const s = undoStack.undo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } },
-  redo() { const s = undoStack.redo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } },
+  undo() { const s = undoStack.undo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
+  redo() { const s = undoStack.redo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
   resetTet() { app.S.space.tet = TETRA.map((v) => v.slice()); app.changed({ commit: true }); },
   cutToCamera() {
     const c = camOf(app.S.space), cut = app.S.space.cut;
@@ -543,8 +542,6 @@ app.userPresets = () => {
 app.panel = new Panel($("controls"), app);
 app.panel.build(makeSections(app));
 $("ver").textContent = "v" + VERSION;
-$("menu").addEventListener("click", () => $("panel").classList.toggle("open"));
-initPanelTabs($("panel"), $("controls"));
 // shared image shelf (snicker02.github.io/shared/bridge.js); the button is in Render & export
 app.shelf = window.SnickerShelf ? window.SnickerShelf.mount({
   app: "Inversion",
@@ -560,4 +557,9 @@ window.addEventListener("hashchange", () => {
   const d = decodeState(location.hash.slice(1));
   if (d && JSON.stringify(d) !== JSON.stringify(app.S)) { app.S = merge(DEFAULTS, d); app.panel.refresh(); app.changed({}); }
 });
+// for the snicker-kit glue (kit-glue.js)
+window.inversion = {
+  app, actions, exportPNG,
+  history: () => ({ undo: undoStack.i > 0, redo: undoStack.i < undoStack.stack.length - 1 }),
+};
 void ringCircles; void shell;
