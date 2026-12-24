@@ -2,10 +2,10 @@
 import { createGL } from "./engine/gl.js";
 import { Accumulator, jitter } from "./engine/accum.js";
 import { PlaneRenderer } from "./engine/render2d.js";
-import { SpaceRenderer, apolloSpheres, shell, camOf } from "./engine/render3d.js";
+import { SpaceRenderer, apolloSpheres, shell, camOf, camBasis } from "./engine/render3d.js";
 import { LimitRenderer } from "./engine/limitset/renderer.js";
 import { exportPNG } from "./engine/export.js";
-import { Animator } from "./engine/anim.js";
+import { Animator, DRIVERS } from "./engine/anim.js";
 import { DEFAULTS, HOME_S, clone, merge, encodeState, decodeState, History } from "./engine/state.js";
 import * as M from "./engine/planeModel.js";
 import { apollonian, ringCircles } from "./engine/math/inversive2d.js";
@@ -14,8 +14,11 @@ import { Panel } from "./ui/panel.js";
 import { makeSections } from "./ui/schema.js";
 import { drawOverlay } from "./ui/overlay.js";
 import { attachInput } from "./ui/input.js";
+import { breed, surprise } from "./engine/looks.js";
+import { OnPicture, pixels } from "./ui/onpicture.js?v=3.1.0";
+import { PRESETS } from "./ui/presets.js";
 
-export const VERSION = "3.0.0";
+export const VERSION = "3.1.0";
 const TAU = Math.PI * 2;
 const $ = (id) => document.getElementById(id);
 
@@ -179,7 +182,7 @@ app.endInteract = () => { interacting = Math.max(0, interacting - 1); dirty = tr
 
 /* ---------------- sizing ---------------- */
 app.resize = () => {
-  const r = app.stage.getBoundingClientRect();
+  const r = app.canvas.getBoundingClientRect();   /* css/simple.css ends it above the buttons on phones held sideways */
   app.VW = Math.max(1, Math.round(r.width));
   app.VH = Math.max(1, Math.round(r.height));
   app.DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -188,6 +191,7 @@ app.resize = () => {
   if (app.canvas.width !== w || app.canvas.height !== h) { app.canvas.width = w; app.canvas.height = h; }
   const ow = Math.round(app.VW * app.DPR), oh = Math.round(app.VH * app.DPR);
   if (app.overlay.width !== ow || app.overlay.height !== oh) { app.overlay.width = ow; app.overlay.height = oh; }
+  fitAspect(app.S);
   dirty = true;
   schedule();
 };
@@ -292,6 +296,7 @@ app.freeList = {
 
 /* ---------------- actions ---------------- */
 app.toast = (msg) => {
+  if (window.__kit) { window.__kit.toast(msg); return; }
   const t = $("toast");
   t.textContent = msg;
   t.classList.add("on");
@@ -310,8 +315,9 @@ app.fileStem = () => {
 };
 app.validTri = () => !!apollonian(app.S.plane.tri);
 
-function fitPlane() {
-  const pl = app.S.plane, cam = pl.cam;
+function fitPlane(S = app.S) {
+  const pl = S.plane, cam = pl.cam;
+  S.narrow = narrow();
   if (pl.formula === "maskit") { cam.x = pl.maskit.mu[0] * 0.5; cam.y = pl.maskit.mu[1] * 0.5; cam.s = 1.15; return; }
   let cs = M.isSchottky(pl.formula) ? M.schottkyConfig(pl).circles : M.currentCircles(pl);
   if (!cs.length) return;
@@ -323,7 +329,7 @@ function fitPlane() {
     cx /= cs.length; cy /= cs.length;
     cs.forEach((c) => { R = Math.max(R, Math.hypot(c.x - cx, c.y - cy) + c.r); });
   }
-  cam.x = cx; cam.y = cy; cam.s = Math.max(1e-12, Math.min(60, R * 1.12));
+  cam.x = cx; cam.y = cy; cam.s = Math.max(1e-12, Math.min(60, R * 1.12 * S.narrow));
 }
 
 app.onFormula = () => {
@@ -336,7 +342,7 @@ app.onFormula = () => {
       pl.freeSel = 0;
     }
     app._prevPlaneFormula = pl.formula;
-    fitPlane();
+    fitPlane(); setHome();
   }
   app.changed({ commit: true });
 };
@@ -344,6 +350,35 @@ app.onEngine = () => {
   if (app.S.engine === "limit") { limitDirty = true; }
   app.changed({ commit: true });
 };
+
+/* A tall, narrow view (a phone held upright) would cut a round picture off at
+   the sides, so its cameras stand further back. S.narrow says how far. */
+const narrow = () => Math.max(1, Math.min(3, app.VH / app.VW));
+function fitAspect(S) {
+  const n = narrow(), k = n / (S.narrow || 1); S.narrow = n;
+  if (Math.abs(k - 1) < 1e-6) return S;
+  S.plane.cam.s *= k; S.limit.cam.s *= k; if (S.space.hollow === 4) S.space.cams.apollo.dist *= k;
+  const h = S.home; if (h && h.cam.s) h.cam.s *= k; else if (h && h.key === "space.apollo4") h.cam.dist *= k;
+  return S;
+}
+
+/* the camera a picture was framed with, for Reset view. It is part of the
+   state, so undo and links bring it along. */
+const camKey = (S) => (S.engine === "space" ? "space." + S.space.formula + S.space.hollow : S.engine);
+const curCam = (S) => (S.engine === "space" ? camOf(S.space) : S[S.engine].cam);
+const camNumbers = (c) => [c.x, c.y, c.s, c.yaw, c.pitch, c.dist, ...(c.target || [])].filter((v) => v !== undefined);
+function setHome(S = app.S) {
+  if (S.engine === "space" && S.space.formula === "apollo") camBasis(S.space);   /* keeps the distance inside its limits */
+  S.home = { key: camKey(S), cam: clone(curCam(S)) };
+}
+function moved() {
+  const S = app.S;
+  if (app.anim.playing) return false;
+  if (!S.home || S.home.key !== camKey(S)) { setHome(); return false; }
+  const a = camNumbers(curCam(S)), b = camNumbers(S.home.cam), size = S.home.cam.s || S.home.cam.dist || 1;
+  return a.some((v, i) => Math.abs(v - b[i]) > 2e-3 * size);
+}
+app.handlesOn = () => app.S.handles && (!window.__kit || window.__kit.itemShown("top.handles"));
 
 function rand(a, b) { return a + Math.random() * (b - a); }
 const actions = {
@@ -415,7 +450,7 @@ const actions = {
         }
         case "maskit": pl.maskit.mu = [rand(-0.4, 0.4), rand(1.85, 2.05)]; break;
       }
-      fitPlane();
+      fitPlane(); setHome();
     } else if (S.engine === "limit") {
       const L = S.limit;
       if (L.recipe === "maskit") L.mu = [rand(-0.3, 0.3), rand(1.9, 2.05)];
@@ -437,22 +472,23 @@ const actions = {
     const S = app.S;
     if (S.engine === "plane") fitPlane();
     else if (S.engine === "limit") {
-      app.limit.bounds(S.limit, (b) => { if (b) { Object.assign(S.limit.cam, b); app.changed({ commit: true }); } });
+      app.limit.bounds(S.limit, (b) => { if (b) { Object.assign(S.limit.cam, b); S.limit.cam.s *= narrow(); setHome(); app.changed({ commit: true }); } });
       return;
     } else {
       const f = S.space.formula;
       S.space.cams[f] = clone(DEFAULTS.space.cams[f]);
       if (f === "apollo") {
         const h = S.space.hollow | 0;
-        S.space.cams[f].dist = h === 4 ? 7.2 : h === -1 ? 1.35 : 0.55;
+        S.space.cams[f].dist = h === 4 ? 7.2 * narrow() : h === -1 ? 1.35 : 0.55;
         if (h === 4) { S.space.cams[f].yaw = 0.62; S.space.cams[f].pitch = 0.38; }
       }
     }
+    setHome();
     app.changed({ commit: true });
   },
   toggleHandles() { app.S.handles = !app.S.handles; app.panel.refresh(); app.changed({}); },
-  undo() { const s = undoStack.undo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
-  redo() { const s = undoStack.redo(); if (s) { app.S = merge(DEFAULTS, s); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
+  undo() { const s = undoStack.undo(); if (s) { app.S = fitAspect(merge(DEFAULTS, s)); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
+  redo() { const s = undoStack.redo(); if (s) { app.S = fitAspect(merge(DEFAULTS, s)); app.panel.refresh(); app.changed({}); } if (window.__kit) window.__kit.syncHistory(); },
   resetTet() { app.S.space.tet = TETRA.map((v) => v.slice()); app.changed({ commit: true }); },
   cutToCamera() {
     const c = camOf(app.S.space), cut = app.S.space.cut;
@@ -502,7 +538,7 @@ const actions = {
       if (!f) return;
       try {
         const j = JSON.parse(await f.text());
-        app.S = merge(DEFAULTS, j.state || j);
+        app.S = fitAspect(merge(DEFAULTS, j.state || j));
         app.panel.refresh(); app.changed({ commit: true });
         app.toast("Loaded " + f.name);
       } catch (e) { app.toast("Could not read that file."); }
@@ -513,6 +549,8 @@ const actions = {
     const keepAnim = clone(app.S.anim);
     app.S = merge(DEFAULTS, p.state);
     if (!p.state.anim) app.S.anim = keepAnim;
+    if (!app.S.home) setHome();
+    fitAspect(app.S);
     app._prevPlaneFormula = app.S.plane.formula;
     app.panel.refresh();
     app.changed({ commit: true });
@@ -538,6 +576,71 @@ app.userPresets = () => {
   try { return JSON.parse(localStorage.getItem("inversion.presets") || "[]"); } catch (e) { return []; }
 };
 
+/* ---------------- looks: pictures, variations, Evolve, Surprise me (ui/onpicture.js) ---------------- */
+/* A look is { S }: the state without what belongs to the session (animation, render settings, handles). */
+let small = null, spun = false;
+const boundsOf = (L) => new Promise((res) => { small.limit.bounds(L, res); setTimeout(() => res(null), 8000); });
+function smallParts() {
+  if (!small) small = { acc: new Accumulator(app.G), limit: new LimitRenderer(app.G, () => {}), t: null };
+  return small;
+}
+async function framedLook(S) {
+  fitAspect(S);
+  if (S.engine === "plane") fitPlane(S);
+  else if (S.engine === "limit" && S.limit.recipe === "maskit") Object.assign(S.limit.cam, { x: 0, y: S.limit.mu[1] / 2, s: 1.2 });   /* an endless strip */
+  else if (S.engine === "limit") { smallParts(); const b = await boundsOf(S.limit); if (b) { Object.assign(S.limit.cam, b); S.limit.cam.s *= narrow(); } }
+  setHome(S); return { S };
+}
+async function drawLook(look, w, h) {
+  const { acc, limit } = smallParts(), G = app.G, gl = G.gl, S = merge(DEFAULTS, look.S), thumb = w < 120;
+  S.render = app.S.render;
+  if (!small.t || small.t.w !== w || small.t.h !== h) { if (small.t) small.t.dispose(); small.t = G.target(w, h, gl.UNSIGNED_BYTE, false); }
+  const t = small.t, scale = Math.max(0.5, app.lineScaleBase() * h / Math.max(1, app.canvas.height));
+  if (S.engine === "limit") { await limit.prepareExport(S, w, h); limit.draw(S, t.fb, w, h, [w, h], [0, 0, 1, 1], scale); }
+  else {
+    const n = S.engine === "space" ? (thumb ? 1 : w > 400 ? 12 : 3) : thumb ? 2 : w > 400 ? 16 : 5, info = S.engine === "space" ? app.space.info : app.plane.info, keep = { ...info };
+    if (S.engine === "space") S.space.rmode = "studio";
+    acc.tone = S.engine === "space" && app.linearHDR(); acc.ensure(w, h); acc.reset(1);
+    for (let i = 0; i < n; i++) {
+      acc.begin();
+      if (S.engine === "space") app.space.draw(S, [w, h], jitter(i), i, false, app.linearHDR()); else app.plane.draw(S, null, [w, h], jitter(i), scale);
+      acc.end();
+      if (S.engine === "space" && i < n - 1) { gl.flush(); await new Promise((r) => setTimeout(r)); }   /* short draws, so a slow GPU never stalls */
+    }
+    acc.blit(t.fb, w, h); Object.assign(info, keep);
+  }
+  const px = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return pixels(px, w, h);
+}
+function adoptLook(look) {
+  const now = app.S, S = merge(DEFAULTS, look.S);
+  S.anim = now.anim; S.render = now.render; S.handles = now.handles;
+  app.S = fitAspect(S); if (!S.home) setHome();
+  app._prevPlaneFormula = S.plane.formula;
+  app.panel.refresh(); app.changed({ commit: true });
+}
+const stateLook = () => { const S = clone(app.S); delete S.anim; delete S.render; delete S.handles; return { S }; };
+app.pic = new OnPicture({
+  version: VERSION, stage: $("stage"), aspect: () => app.VW / app.VH, toast: (m) => app.toast(m), ready: () => !actions._busy && !app.anim.recording,
+  looks: () => [["Circles", "Plane"], ["Limit sets", "Limit"], ["In 3D", "Space"]].map(([name, g]) => [name, PRESETS.filter((p) => p.group === g).map((p) => ({ key: p.name, name: p.name }))])
+    .concat([["Saved by you", app.userPresets().map((p, i) => ({ key: "saved " + i, name: p.name }))]]),
+  pick: async (k) => {
+    const mine = /^saved (\d+)$/.exec(k), p = mine ? app.userPresets()[mine[1]] : PRESETS.find((q) => q.name === k); if (!p) return;
+    const S = merge(DEFAULTS, p.state); if (S.engine === "limit" && !(p.state.limit && p.state.limit.cam)) { adoptLook(await framedLook(S)); return; }
+    setHome(S); adoptLook({ S });
+  },
+  state: stateLook, adopt: adoptLook, draw: drawLook,
+  breed: (l, k) => {
+    const S = breed(l.S, k), h = l.S.home, c = curCam(l.S), own = h && h.key === camKey(l.S) && camNumbers(c).some((v, i) => Math.abs(v - camNumbers(h.cam)[i]) > 2e-3 * (h.cam.s || h.cam.dist || 1));
+    if (S.engine === "plane" && !own) { fitPlane(S); setHome(S); }   /* framed again, unless you have moved in on something */
+    return { S };
+  },
+  surprise: () => framedLook(surprise()),
+  moved, resetView: () => { const S = app.S, c = curCam(S); Object.assign(c, clone(S.home.cam)); app.changed({ commit: true }); },
+  playing: () => app.anim.playing, canPlay: () => app.anim.playing || spun || (!!window.__kit && window.__kit.level === "my"),
+  toggle: () => { spun = true; if (!app.anim.playing && app.anim.driver().id === "none") app.S.anim.driver = app.S.engine === "space" ? "turntable" : DRIVERS.slice(1).find((d) => d.when(app.S)).id; app.anim.toggle(); },
+});
+
 /* ---------------- boot ---------------- */
 app.panel = new Panel($("controls"), app);
 app.panel.build(makeSections(app));
@@ -555,11 +658,11 @@ app._prevPlaneFormula = app.S.plane.formula;
 app.resize();
 window.addEventListener("hashchange", () => {
   const d = decodeState(location.hash.slice(1));
-  if (d && JSON.stringify(d) !== JSON.stringify(app.S)) { app.S = merge(DEFAULTS, d); app.panel.refresh(); app.changed({}); }
+  if (d && JSON.stringify(d) !== JSON.stringify(app.S)) { app.S = fitAspect(merge(DEFAULTS, d)); app.panel.refresh(); app.changed({}); }
 });
 // for the snicker-kit glue (kit-glue.js)
 window.inversion = {
-  app, actions, exportPNG,
+  app, actions, exportPNG, pic: app.pic, shown: () => app.changed({}),
   history: () => ({ undo: undoStack.i > 0, redo: undoStack.i < undoStack.stack.length - 1 }),
 };
 void ringCircles; void shell;

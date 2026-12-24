@@ -39,6 +39,8 @@ export const DRIVERS = [
   { id: "muSpace", label: "Space: Kleinian μ wander", when: space(["klein"]), apply(S, dt, t) { S.space.klein.mu[0] = 0.3 * Math.sin(t * 0.3); } },
 ];
 
+const typesOf = (kind) => (kind === "mp4" ? ["video/mp4;codecs=avc1.640033", "video/mp4;codecs=avc1.4d0033", "video/mp4;codecs=avc1", "video/mp4"] : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]);
+
 export class Animator {
   constructor(app) {
     this.app = app;
@@ -76,20 +78,20 @@ export class Animator {
     if (S.anim.hue) S.color.hue = (S.color.hue + dt * 0.03) % 1;
     return true;
   }
-  toggleRecord() {
+  toggleRecord(kind = "webm") {
     if (this.recording) { this.stopRecord(); return; }
     const canvas = this.app.canvas;
     if (!canvas.captureStream || typeof MediaRecorder === "undefined") { this.app.toast("This browser cannot record the canvas."); return; }
     const stream = canvas.captureStream(0);
     this.track = stream.getVideoTracks()[0];
-    const types = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-    const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    const mimeType = typesOf(kind).find((t) => MediaRecorder.isTypeSupported(t));
+    if (!mimeType) { this.app.toast(`This browser cannot record ${kind === "mp4" ? "MP4" : "WebM"}.`); return; }
     this.rec = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 16e6 });
     this.chunks = [];
     this.rec.ondataavailable = (e) => { if (e.data.size) this.chunks.push(e.data); };
     this.rec.onstop = () => {
-      const blob = new Blob(this.chunks, { type: "video/webm" });
-      this.app.download(blob, this.app.fileStem() + ".webm");
+      const blob = new Blob(this.chunks, { type: "video/" + kind });
+      this.app.download(blob, this.app.fileStem() + "." + kind);
     };
     this.rec.start(500);
     this.recording = true;

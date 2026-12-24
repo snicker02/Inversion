@@ -46,7 +46,7 @@ export function makeSections(app) {
     {
       id: "engine", title: "View",
       items: [
-        { type: "seg", path: "engine", options: [["plane", "Plane"], ["limit", "Limit set"], ["space", "Space"]], refreshAll: true, onChange: () => app.onEngine() },
+        { type: "seg", name: "Plane, limit set or space", path: "engine", options: [["plane", "Plane"], ["limit", "Limit set"], ["space", "Space"]], refreshAll: true, onChange: () => app.onEngine() },
         { type: "hint", html: () => ({
           plane: "Escape-time rendering: every pixel is mapped back through the group until it leaves the generators.",
           limit: "Depth-first search over group words draws the limit set directly, as curves or dust.",
@@ -59,7 +59,7 @@ export function makeSections(app) {
     {
       id: "pform", title: "Construction", show: isPlane,
       items: [
-        { type: "select", path: "plane.formula", refreshAll: true, onChange: onFormula, options: [
+        { type: "select", name: "Construction", path: "plane.formula", refreshAll: true, onChange: onFormula, options: [
           ["apollonian", "Apollonian gasket"], ["ring", "Ring packing"], ["steiner", "Steiner chain"], ["free", "Free circles"],
           ["schottky", "Schottky ring"], ["sfree", "Schottky pairs (free)"], ["maskit", "Kleinian: Maskit slice"]] },
         { type: "hint", html: () => FORMULA_HINT[pl().formula] || "" },
@@ -84,7 +84,7 @@ export function makeSections(app) {
         { type: "range", path: "plane.steiner.tight", label: "Tightness", min: 0.5, max: 1, step: 0.002, fmt: f3, show: pf("steiner"),
           onChange: () => { const r = pl().steiner; if (r.tight > 0.994) r.tight = 1; } },
 
-        { type: "html", show: pf("free"), render: (n) => app.freeList.mount(n, "free"), update: () => app.freeList.update("free") },
+        { type: "html", name: "The circles", show: pf("free"), render: (n) => app.freeList.mount(n, "free"), update: () => app.freeList.update("free") },
         { type: "buttons", show: pf("free"), buttons: [
           { label: "Add circle", onClick: () => app.actions.addCircle() },
           { label: "Delete", onClick: () => app.actions.delCircle() },
@@ -94,7 +94,7 @@ export function makeSections(app) {
         { type: "range", path: "plane.schottky.pairs", label: "Pairs", min: 1, max: 6, step: 1, fmt: int, show: pf("schottky") },
         { type: "range", path: "plane.schottky.tight", label: "Tightness", min: 0.3, max: 1, step: 0.002, fmt: f3, show: pf("schottky") },
         { type: "range", path: "plane.schottky.rot", label: "Rotation", min: 0, max: 360, step: 1, ...deg, show: pf("schottky") },
-        { type: "html", show: pf("sfree"), render: (n) => app.freeList.mount(n, "sfree"), update: () => app.freeList.update("sfree") },
+        { type: "html", name: "The pairs", show: pf("sfree"), render: (n) => app.freeList.mount(n, "sfree"), update: () => app.freeList.update("sfree") },
         { type: "buttons", show: pf("sfree"), buttons: [
           { label: "Add pair", onClick: () => app.actions.addPair() },
           { label: "Delete pair", onClick: () => app.actions.delPair() }] },
@@ -107,7 +107,7 @@ export function makeSections(app) {
     {
       id: "shape", title: "Inversion shape", show: inv, collapsible: true,
       items: [
-        { type: "select", path: "plane.shape.kind", refreshAll: true, options: [
+        { type: "select", name: "Shape", path: "plane.shape.kind", refreshAll: true, options: [
           ["circle", "Circle (exact, conformal)"], ["superellipse", "Superellipse"], ["polygon", "Regular polygon"], ["hyperbola", "Hyperbola (Lorentz)"]] },
         { type: "range", path: "plane.shape.exp", label: "Exponent", min: 0.5, max: 16, step: 0.05,
           fmt: (v) => (Math.abs(v - 1) < 0.03 ? "diamond" : Math.abs(v - 2) < 0.03 ? "ellipse" : v > 11 ? "square" : v < 0.95 ? v.toFixed(2) + " star" : v.toFixed(2)),
@@ -131,7 +131,7 @@ export function makeSections(app) {
     {
       id: "group", title: "Group", show: isLimit,
       items: [
-        { type: "select", path: "limit.recipe", refreshAll: true, onChange: () => app.actions.fit(), options: [
+        { type: "select", name: "Recipe", path: "limit.recipe", refreshAll: true, onChange: () => app.actions.fit(), options: [
           ["grandma", "Grandma's recipe"], ["maskit", "Maskit"], ["riley", "Riley"], ["jorgensen", "Jorgensen"]] },
         { type: "hint", html: () => LIMIT_HINT[L().recipe] || "" },
         { type: "range", path: "limit.ta.0", label: "t<sub>a</sub> real", min: 1.6, max: 3.2, step: 0.001, fmt: f3, show: lr("grandma", "jorgensen") },
@@ -142,7 +142,7 @@ export function makeSections(app) {
         { type: "range", path: "limit.mu.1", label: "&mu; imaginary", min: 1.5, max: 2.4, step: 0.001, fmt: f3, show: lr("maskit") },
         { type: "range", path: "limit.c.0", label: "c real", min: -2.5, max: 2.5, step: 0.001, fmt: f3, show: lr("riley") },
         { type: "range", path: "limit.c.1", label: "c imaginary", min: -2.5, max: 2.5, step: 0.001, fmt: f3, show: lr("riley") },
-        { type: "html", cls: "stats", live: true, update: (n) => { n.innerHTML = app.limitStatsHTML(); } },
+        { type: "html", name: "Search details", cls: "stats", live: true, update: (n) => { n.innerHTML = app.limitStatsHTML(); } },
       ],
     },
     {
@@ -159,11 +159,11 @@ export function makeSections(app) {
     {
       id: "sform", title: "Formula", show: isSpace,
       items: [
-        { type: "select", path: "space.formula", refreshAll: true, onChange: onFormula, options: [
+        { type: "select", name: "3D formula", path: "space.formula", refreshAll: true, onChange: onFormula, options: [
           ["apollo", "Apollonian sphere packing"], ["pk", "Pseudo-Kleinian"], ["lat", "Lattice Apollonian"], ["klein", "Kleinian (Maskit) 3D"]] },
         { type: "hint", html: () => SPACE_HINT[sp().formula] || "" },
         { type: "buttons", show: sf("apollo"), buttons: [{ label: "Reset tetrahedron", wide: true, onClick: () => app.actions.resetTet() }] },
-        { type: "html", cls: "stats", show: sf("apollo"), live: true, update: (n) => { n.innerHTML = app.tetStatsHTML(); } },
+        { type: "html", name: "Tangency gap", cls: "stats", show: sf("apollo"), live: true, update: (n) => { n.innerHTML = app.tetStatsHTML(); } },
         { type: "select", path: "space.hollow", label: "Hollow out", num: true, show: sf("apollo"), onChange: () => app.actions.fit(), options: [
           ["0", "Seed sphere 1 (view from inside)"], ["1", "Seed sphere 2"], ["2", "Seed sphere 3"], ["3", "Seed sphere 4"],
           ["4", "Enclosing sphere (view from outside)"], ["-1", "Nothing (solid)"]] },
@@ -269,8 +269,8 @@ export function makeSections(app) {
     {
       id: "colour", title: "Colour",
       items: [
-        { type: "html", render: (n) => buildPalettes(n, app), update: (n) => updatePalettes(n, S().color) },
-        { type: "html", render: (n) => buildIris(n, app) },
+        { type: "html", name: "Palettes", render: (n) => buildPalettes(n, app), update: (n) => updatePalettes(n, S().color) },
+        { type: "html", name: "Iris gradients", render: (n) => buildIris(n, app) },
         { type: "select", path: "color.cmode", label: "Mapped from", num: true, options: [
           ["0", "Reflection count"], ["1", "Magnification"], ["2", "Which generator"], ["3", "Distance / position"],
           ["4", "Orbit trap"], ["5", "Escape angle"], ["6", "Parity (two-tone tiling)"], ["7", "Log depth"]] },
@@ -286,7 +286,7 @@ export function makeSections(app) {
     },
     {
       id: "curv", title: "Curvature", show: inv, collapsible: true, closed: true,
-      items: [{ type: "html", cls: "bends", live: true, update: (n) => { n.innerHTML = app.bendsHTML(); } }],
+      items: [{ type: "html", name: "Curvature list", cls: "bends", live: true, update: (n) => { n.innerHTML = app.bendsHTML(); } }],
     },
     {
       id: "render", title: "Render & export", collapsible: true,
@@ -294,27 +294,31 @@ export function makeSections(app) {
         { type: "range", path: "render.samples", label: "Samples (progressive)", min: 1, max: 256, step: 1, fmt: int, show: () => !isLimit() },
         { type: "range", path: "render.quality", label: "Resolution", min: 0.35, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + "%", onChange: () => app.resize() },
         { type: "range", path: "render.interactScale", label: "While dragging (3D)", min: 0.2, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + "%", show: isSpace },
-        { type: "html", cls: "stats", live: true, update: (n) => { n.innerHTML = app.renderStatsHTML(); } },
+        { type: "html", name: "Canvas size", cls: "stats", live: true, update: (n) => { n.innerHTML = app.renderStatsHTML(); } },
       ],
     },
     {
       id: "anim", title: "Animate", collapsible: true, closed: true,
       items: [
-        { type: "select", path: "anim.driver", options: DRIVERS.map((d) => [d.id, d.label]) },
+        { type: "select", name: "What moves", path: "anim.driver", options: DRIVERS.map((d) => [d.id, d.label]) },
         { type: "hint", html: () => app.anim.hint() },
         { type: "range", path: "anim.speed", label: "Speed", min: 0.05, max: 3, step: 0.01, fmt: f2 },
         { type: "check", path: "anim.hue", label: "Cycle colour shift too" },
         { type: "range", path: "anim.recSamples", label: "Samples per recorded frame", min: 1, max: 32, step: 1, fmt: int, show: () => !isLimit() },
-        { type: "buttons", update: (b) => { b[0].textContent = app.anim.playing ? "Stop" : "Play"; b[1].textContent = app.anim.recording ? "Stop recording" : "Record WebM"; },
+        { type: "buttons", update: (b) => { b[0].textContent = app.anim.playing ? "Stop" : "Play"; b[1].textContent = app.anim.recording ? "Stop recording" : "Record MP4"; b[2].hidden = app.anim.recording; },
           buttons: [
             { label: "Play", onClick: () => app.anim.toggle() },
-            { label: "Record WebM", onClick: () => app.anim.toggleRecord() }] },
+            { label: "Record MP4", onClick: () => app.anim.toggleRecord("mp4") },
+            { label: "Record WebM", onClick: () => app.anim.toggleRecord("webm") }] },
       ],
     },
     {
       id: "presets", title: "Presets", collapsible: true,
       items: [
-        { type: "html", render: (n) => buildPresets(n, app), update: (n) => updateUserPresets(n, app) },
+        { type: "buttons", buttons: [
+          { label: "Looks as pictures", onClick: () => app.pic.openLooks() },
+          { label: "Mutation grid", onClick: () => app.pic.openGrid(false) }] },
+        { type: "html", name: "Preset list", render: (n) => buildPresets(n, app), update: (n) => updateUserPresets(n, app) },
         { type: "buttons", buttons: [
           { label: "Save to browser", onClick: () => app.actions.saveUserPreset() },
           { label: "Copy link", onClick: (b) => app.actions.copyLink(b) },

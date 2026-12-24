@@ -59,7 +59,7 @@ export class Panel {
       }
       const body = el("div", "body");
       s.appendChild(body);
-      for (const it of sec.items) this.make(it, body);
+      for (const it of sec.items) { it._sec = sec.id; this.make(it, body); }
       this.root.appendChild(s);
       this.sections.push({ sec, node: s });
     }
@@ -161,6 +161,14 @@ export class Panel {
         if (it.render) it.render(node);
         break;
       }
+    }
+    /* steady names for My setup (kit/snicker-kit.js): fields carry their own, everything else is one entry */
+    const words = (t) => { const d = el("span", null, t); return d.textContent.trim(); };
+    const label = words(it.name || it.label || (it.type === "buttons" ? it.buttons.map((b) => b.label).join(", ") : ""));
+    if (label) {
+      const id = it._sec + "." + (typeof it.path === "string" ? it.path.split(".").slice(1).join(".") || it.path : label.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+      if (it._in) { it._in.dataset.lv = id; if (!it.label) it._in.dataset.label = label; }
+      else { node.dataset.item = id; node.dataset.itemLabel = label.length > 60 ? label.slice(0, 58) + "…" : label; }
     }
     it._node = node;
     parent.appendChild(node);
