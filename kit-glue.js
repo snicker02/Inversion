@@ -1,4 +1,4 @@
-/* Inversion on snicker-kit, the shared snicker02 desktop controls (loaded from the site root). Every panel section
+/* Inversion on snicker-kit, the shared snicker02 desktop controls (its own copy in kit/, with the Simple / My setup / Full setups). Every panel section
    becomes a kit section (a floating palette on desktop, a tab on phones); the kit turns its sliders, toggles and
    lists into compact fields that drive the original inputs, so the panel code keeps working as it is.
    MIT License, Copyright (c) 2026 Brad Stefanov (snicker02) */
@@ -29,7 +29,7 @@ function skSave(canvas, o, base) {
 
 function start() {
   if (!window.SnickerKit) {
-    document.body.insertAdjacentHTML('afterbegin', '<p style="padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The shared controls (snicker-kit.js) did not load from snicker02.github.io.</p>');
+    document.body.insertAdjacentHTML('afterbegin', '<p style="padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The controls (kit/snicker-kit.js) did not load.</p>');
     return;
   }
   const I = window.inversion, app = I.app, A = I.actions;
@@ -41,8 +41,45 @@ function start() {
     const id = s.id.replace(/^sec-/, '');
     return { id: s.id, title: s.querySelector(':scope > .hd').textContent.trim(), icon: ICONS[id] || 'dot', el: s };
   });
+  const render = async (w, h) => {
+    A._busy = true;
+    try {
+      const mult = Math.max(w / app.canvas.width, h / app.canvas.height);
+      const { blob } = await I.exportPNG(app, mult, (p) => kit.toast('Rendering ' + Math.round(p * 100) + '%'));
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+      return skFit(c, w, h);
+    } finally { A._busy = false; app.changed({}); }
+  };
+  const mk = (label, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.onclick = fn; return b; };
+  const fit = mk('Fit view', 'Fit the view (F)', () => A.fit()), hb = mk('Handles', 'Show / hide the handles (H)', () => { A.toggleHandles(); sync(); });
+  const sync = () => hb.classList.toggle('on', !!app.S.handles);
+  // what Simple and My setup show: fields and rows carry their own names (ui/panel.js)
+  const B = I.pic.btn, on = 'On the picture', TOP = 'Top bar';
+  const levels = {
+    simple: ['top.undo', 'top.export', 'bar.looks', 'bar.more', 'bar.evolve', 'bar.surprise', 'bar.play', 'bar.view'],
+    labels: { export: 'Save' },
+    save: async () => {
+      if (A._busy) { kit.toast('Still saving the last one'); return; }
+      const k = 2880 / Math.max(app.canvas.width, app.canvas.height), w = Math.round(app.canvas.width * k), h = Math.round(app.canvas.height * k); kit.toast('Saving…');
+      try { await skSave(await render(w, h), { ext: 'png', mime: 'image/png' }, 'inversion'); kit.toast('Saved ' + w + ' × ' + h); } catch (e) { console.error(e); kit.toast('Saving did not work: ' + e.message); }
+    },
+    items: [
+      { id: 'bar.looks', label: 'Looks', group: on, tip: 'Every preset as a picture', els: [B.looks] },
+      { id: 'bar.more', label: 'More like this', group: on, tip: 'Eight variations to pick from', els: [B.more] },
+      { id: 'bar.evolve', label: 'Evolve', group: on, tip: 'Change it a little', els: [B.evolve] },
+      { id: 'bar.surprise', label: 'Surprise me', group: on, tip: 'A brand-new picture', els: [B.surprise] },
+      { id: 'bar.play', label: 'Play and pause', group: on, tip: 'Runs the animation picked under Animate', els: [B.play] },
+      { id: 'bar.view', label: 'Reset view', group: on, tip: 'Shows once you have moved', els: [B.view] },
+      { id: 'hud', label: 'Zoom, depth and samples', group: on, tip: 'In the corner', els: [$('hud')] },
+      { id: 'top.fit', label: 'Fit view', group: TOP, tip: 'Frames the whole picture', els: [fit] },
+      { id: 'top.handles', label: 'Handles', group: TOP, tip: 'The dots and circles you can drag on the picture', els: [hb] }
+    ],
+    note: false,   // a preset sets dozens of values: "hidden in use" would always be on
+    onChange: () => I.shown()
+  };
   const kit = window.SnickerKit.create({
-    app: 'Inversion', version: '3.0.0',
+    app: 'Inversion', version: '3.1.0', levels,
     viewer: $('stage'),
     sections,
     presets: false,
@@ -56,15 +93,8 @@ function start() {
       source: () => [app.canvas.width, app.canvas.height],
       run: async (o) => {
         if (A._busy) { kit.toast('Still rendering the last export'); return; }
-        A._busy = true;
-        try {
-          const mult = Math.max(o.w / app.canvas.width, o.h / app.canvas.height);
-          const { blob } = await I.exportPNG(app, mult, (p) => kit.toast('Rendering ' + Math.round(p * 100) + '%'));
-          const bmp = await createImageBitmap(blob);
-          const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-          await skSave(skFit(c, o.w, o.h), o, 'inversion'); kit.toast('Saved ' + o.w + ' × ' + o.h);
-        } catch (e) { console.error(e); kit.toast('Export failed: ' + e.message); }
-        finally { A._busy = false; app.changed({}); }
+        try { await skSave(await render(o.w, o.h), o, 'inversion'); kit.toast('Saved ' + o.w + ' × ' + o.h); }
+        catch (e) { console.error(e); kit.toast('Export failed: ' + e.message); }
       }
     },
     keys: [['Scroll / drag', 'Zoom / pan (Space view: drag orbits, Shift-drag pans)'], ['H', 'Show / hide handles'], ['R', 'Randomise'], ['F', 'Fit view'],
@@ -72,12 +102,9 @@ function start() {
     about: 'Packings, Schottky and Kleinian groups, and their 3D cousins, all generated by inversion in circles and spheres. Pick a view under View, then shape it; double-click any label to reset it.'
   });
   window.__kit = kit;
-  const mk = (label, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = title; b.onclick = fn; return kit.addTop(b); };
-  mk('Fit view', 'Fit the view (F)', () => A.fit());
-  const hb = mk('Handles', 'Show / hide the handles (H)', () => { A.toggleHandles(); sync(); });
-  const sync = () => hb.classList.toggle('on', !!app.S.handles);
+  kit.addTop(fit); kit.addTop(hb);
   sync(); addEventListener('keyup', sync);
   $('app').hidden = true;   // the old frame (panel + stage wrapper); the stage now lives in the kit's view
-  app.panel.refresh(); kit.syncHistory();
+  app.panel.refresh(); kit.syncHistory(); I.shown();
 }
 (function wait(n) { if ((window.inversion && window.inversion.app.panel) || n > 400) start(); else setTimeout(() => wait(n + 1), 25); })(0);

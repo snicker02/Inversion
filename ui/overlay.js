@@ -18,7 +18,7 @@ export function drawOverlay(ov, app) {
   const { S, VW, VH, DPR } = app;
   ov.setTransform(DPR, 0, 0, DPR, 0, 0);
   ov.clearRect(0, 0, VW, VH);
-  if (!S.handles || app.anim.recording) return;
+  if (!app.handlesOn() || app.anim.recording) return;
 
   if (S.engine === "space") {
     if (S.space.formula !== "apollo" || !S.space.tet) return;
@@ -113,7 +113,7 @@ export function drawOverlay(ov, app) {
 /* what is under a screen point (plane view) */
 export function hitPlane(app, sp) {
   const { S, VW, VH } = app, pl = S.plane, cam = pl.cam;
-  if (!S.handles) return { kind: "pan" };
+  if (!app.handlesOn()) return { kind: "pan" };
   const P = (x, y) => w2s(cam, x, y, VW, VH);
   const near = (p, r) => Math.hypot(p.x - sp.x, p.y - sp.y) < r;
   if (pl.ginv.on) {

@@ -23,7 +23,7 @@ export function attachInput(app) {
     if (S.engine === "space") {
       const pan = e.shiftKey || e.button === 2 || e.button === 1;
       let pick = -1;
-      if (!pan && S.handles && S.space.formula === "apollo" && S.space.tet) {
+      if (!pan && app.handlesOn() && S.space.formula === "apollo" && S.space.tet) {
         const B = camBasis(S.space);
         let bd = 22 * 22;
         S.space.tet.forEach((v, i) => {
